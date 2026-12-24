@@ -338,6 +338,64 @@ private fun TextControls(a: EditActions) {
 private fun PrintControls(a: EditActions, darknessSupported: Boolean) {
     val p = a.edits.print
     fun set(np: com.usbprint.app.edit.PrintSettings) = a.commit(a.edits.copy(print = np))
+    if (a.pageCount > 1) {
+        val n = a.pageCount
+        val order = com.usbprint.app.edit.parsePageRange(p.pageRange, n)
+        val selected = order.toSet()
+        val reversed = order.size > 1 && order.first() > order.last()
+        val batchText = androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("20") }
+        val batchIndex = androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(-1) }
+        val size = batchText.value.toIntOrNull()?.takeIf { it > 0 } ?: n
+        val batches = (n + size - 1) / size
+        val current = batchIndex.value.coerceAtMost(batches - 1)
+        fun pagesOf(b: Int): Set<Int> =
+            if (b < 0) (0 until n).toSet() else (b * size until minOf((b + 1) * size, n)).toSet()
+        // Index 0 is page 1, so even indices are the odd pages.
+        fun oddOf(pick: Set<Int>) = pick.filter { it % 2 == 0 }.toSet()
+        val all = pagesOf(current)
+        val odd = oddOf(all)
+        val even = all - odd
+        fun choose(pick: Set<Int>, reverse: Boolean) = set(
+            p.copy(
+                pageRange = if (reverse && pick.isNotEmpty()) pick.sortedDescending().joinToString(",") { (it + 1).toString() }
+                else rangeOf(pick, n),
+            ),
+        )
+        fun showBatch(b: Int) {
+            batchIndex.value = b
+            val next = pagesOf(b)
+            choose(
+                when (selected) {
+                    odd -> oddOf(next)
+                    even -> next - oddOf(next)
+                    else -> next
+                },
+                reversed,
+            )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = batchText.value,
+                onValueChange = { v ->
+                    batchText.value = v.filter { it.isDigit() }.take(3)
+                    batchIndex.value = -1
+                },
+                label = { Text("Per batch") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = { showBatch(current - 1) }, enabled = current > 0) { Text("Prev") }
+            Text(if (current < 0) "All pages" else "${current + 1} of $batches")
+            TextButton(onClick = { showBatch(current + 1) }, enabled = current < batches - 1) { Text("Next") }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected == all, { choose(all, reversed) }, { Text("All") })
+            FilterChip(selected == odd, { choose(odd, reversed) }, { Text("Odd") })
+            FilterChip(selected == even, { choose(even, reversed) }, { Text("Even") })
+            FilterChip(reversed, { choose(selected, !reversed) }, { Text("Reverse order") })
+        }
+    }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(R.string.print_copies), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
         FilledTonalIconButton(onClick = { set(p.copy(copies = (p.copies - 1).coerceAtLeast(1))) }) { Icon(Icons.Filled.Remove, null) }
@@ -357,28 +415,6 @@ private fun PrintControls(a: EditActions, darknessSupported: Boolean) {
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         modifier = Modifier.fillMaxWidth(),
     )
-    if (a.pageCount > 1) {
-        val n = a.pageCount
-        val order = com.usbprint.app.edit.parsePageRange(p.pageRange, n)
-        val selected = order.toSet()
-        val reversed = order.size > 1 && order.first() > order.last()
-        val all = (0 until n).toSet()
-        // Index 0 is page 1, so even indices are the odd pages.
-        val odd = all.filter { it % 2 == 0 }.toSet()
-        val even = all - odd
-        fun choose(pick: Set<Int>, reverse: Boolean) = set(
-            p.copy(
-                pageRange = if (reverse && pick.isNotEmpty()) pick.sortedDescending().joinToString(",") { (it + 1).toString() }
-                else rangeOf(pick, n),
-            ),
-        )
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected == all, { choose(all, reversed) }, { Text("All") })
-            FilterChip(selected == odd, { choose(odd, reversed) }, { Text("Odd") })
-            FilterChip(selected == even, { choose(even, reversed) }, { Text("Even") })
-            FilterChip(reversed, { choose(selected, !reversed) }, { Text("Reverse order") })
-        }
-    }
     if (darknessSupported) {
         SwitchRow(stringResource(R.string.print_darkness_auto), p.darkness < 0) { set(p.copy(darkness = if (it) -1 else 8)) }
         if (p.darkness >= 0) {
