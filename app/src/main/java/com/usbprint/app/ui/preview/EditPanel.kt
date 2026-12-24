@@ -357,6 +357,28 @@ private fun PrintControls(a: EditActions, darknessSupported: Boolean) {
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         modifier = Modifier.fillMaxWidth(),
     )
+    if (a.pageCount > 1) {
+        val n = a.pageCount
+        val order = com.usbprint.app.edit.parsePageRange(p.pageRange, n)
+        val selected = order.toSet()
+        val reversed = order.size > 1 && order.first() > order.last()
+        val all = (0 until n).toSet()
+        // Index 0 is page 1, so even indices are the odd pages.
+        val odd = all.filter { it % 2 == 0 }.toSet()
+        val even = all - odd
+        fun choose(pick: Set<Int>, reverse: Boolean) = set(
+            p.copy(
+                pageRange = if (reverse && pick.isNotEmpty()) pick.sortedDescending().joinToString(",") { (it + 1).toString() }
+                else rangeOf(pick, n),
+            ),
+        )
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected == all, { choose(all, reversed) }, { Text("All") })
+            FilterChip(selected == odd, { choose(odd, reversed) }, { Text("Odd") })
+            FilterChip(selected == even, { choose(even, reversed) }, { Text("Even") })
+            FilterChip(reversed, { choose(selected, !reversed) }, { Text("Reverse order") })
+        }
+    }
     if (darknessSupported) {
         SwitchRow(stringResource(R.string.print_darkness_auto), p.darkness < 0) { set(p.copy(darkness = if (it) -1 else 8)) }
         if (p.darkness >= 0) {

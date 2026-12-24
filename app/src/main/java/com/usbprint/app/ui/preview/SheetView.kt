@@ -131,7 +131,8 @@ fun SheetView(
         val pageIndex = composer.sheetPages(sheet).firstOrNull()
         val cellFrac = composer.cells(sheet).firstOrNull()?.let { it.rect.width() / sw to it.rect.height() / sh } ?: (1f to 1f)
 
-        val gestureModifier = if (pageIndex == null) Modifier else Modifier.pointerInput(sheet, singleFingerPan) {
+        val lockPosition = true // no accidental zoom or drag; size is changed only in Edit
+        val gestureModifier = if (pageIndex == null || lockPosition) Modifier else Modifier.pointerInput(sheet, singleFingerPan) {
             awaitEachGesture {
                 awaitFirstDown(requireUnconsumed = false)
                 var started = false
