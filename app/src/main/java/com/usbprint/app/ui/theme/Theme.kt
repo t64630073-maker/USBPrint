@@ -102,10 +102,30 @@ fun USBPrintTheme(
     }
     val context = LocalContext.current
     var scheme: ColorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+        dynamicColor && false && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
             if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         dark -> DarkScheme
         else -> LightScheme
+    }
+    // Hero style: crimson, gold and deep navy.
+    scheme = if (dark) {
+        scheme.copy(
+            primary = Color(0xFFFFC233), onPrimary = Color(0xFF231800),
+            primaryContainer = Color(0xFF8E1B2A), onPrimaryContainer = Color(0xFFFFDADA),
+            secondaryContainer = Color(0xFF24355E), onSecondaryContainer = Color(0xFFDCE4FF),
+            background = Color(0xFF0B1630), surface = Color(0xFF0B1630),
+            surfaceContainerLow = Color(0xFF111D3A), surfaceContainer = Color(0xFF162447),
+            surfaceContainerHigh = Color(0xFF1D2D55), surfaceContainerHighest = Color(0xFF263863),
+        )
+    } else {
+        scheme.copy(
+            primary = Color(0xFFB71C2C), onPrimary = Color(0xFFFFFFFF),
+            primaryContainer = Color(0xFFFFE08A), onPrimaryContainer = Color(0xFF3A2A00),
+            secondaryContainer = Color(0xFFDCE4FF), onSecondaryContainer = Color(0xFF0B1630),
+            background = Color(0xFFF6F7FC), surface = Color(0xFFF6F7FC),
+            surfaceContainerLow = Color(0xFFF0F2FA), surfaceContainer = Color(0xFFE9ECF7),
+            surfaceContainerHigh = Color(0xFFE2E6F3), surfaceContainerHighest = Color(0xFFDADFEF),
+        )
     }
     if (mode == ThemeMode.BLACK) {
         scheme = scheme.copy(
