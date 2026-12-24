@@ -1,5 +1,9 @@
 package com.usbprint.app.ui.preview
 
+import com.usbprint.app.edit.parsePageRange
+import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -404,11 +408,34 @@ fun PreviewScreen(app: USBPrintApp, onBack: () -> Unit) {
                             ) {
                                 Column(Modifier.padding(12.dp)) {
                                     if (pageCount > 1) {
+                                        val reversed = parsePageRange(edits.print.pageRange, pageCount)
+                                            .let { it.size > 1 && it.first() > it.last() }
+                                        fun choose(set: Set<Int>, reverse: Boolean) {
+                                            val range = if (reverse && set.isNotEmpty()) {
+                                                set.sortedDescending().joinToString(",") { (it + 1).toString() }
+                                            } else {
+                                                rangeOf(set, pageCount)
+                                            }
+                                            app.session.update(edits.copy(print = edits.print.copy(pageRange = range)))
+                                        }
+                                        val all = (0 until pageCount).toSet()
+                                        // Index 0 is page 1, so even indices are the odd pages.
+                                        val odd = all.filter { it % 2 == 0 }.toSet()
+                                        val even = all - odd
+                                        Row(
+                                            Modifier.horizontalScroll(rememberScrollState()),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            FilterChip(selectedPages == all, { choose(all, reversed) }, { Text("All") })
+                                            FilterChip(selectedPages == odd, { choose(odd, reversed) }, { Text("Odd") })
+                                            FilterChip(selectedPages == even, { choose(even, reversed) }, { Text("Even") })
+                                            FilterChip(reversed, { choose(selectedPages, !reversed) }, { Text("Reverse order") })
+                                        }
                                         PagePicker(
                                             composer = thumbComposer!!,
                                             selected = selectedPages,
                                             onChange = { set ->
-                                                app.session.update(edits.copy(print = edits.print.copy(pageRange = rangeOf(set, pageCount))))
+                                                choose(set, reversed)
                                             },
                                         )
                                         Spacer(Modifier.height(12.dp))
