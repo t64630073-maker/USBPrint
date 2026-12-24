@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">USBPrint</string>
+    <string name="app_name">Hero Print</string>
 
     <!-- Home -->
     <string name="home_title">Welcome to USBPrint!</string>
