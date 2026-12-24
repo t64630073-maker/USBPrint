@@ -151,6 +151,9 @@ fun PreviewScreen(app: USBPrintApp, onBack: () -> Unit) {
         if (edits.print.pageRange.isBlank()) (0 until pageCount).toSet()
         else com.usbprint.app.edit.parsePageRange(edits.print.pageRange, pageCount).toSet()
     }
+    // Batch printing, so the printer can cool between batches. -1 means the whole document.
+    val batchText = androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("20") }
+    val batchIndex = androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(-1) }
     val tab = tabs.getOrNull(tabIndex) ?: tabs.firstOrNull()
 
     // Suggest (never auto-apply) clean-up for photographed documents.
@@ -418,10 +421,53 @@ fun PreviewScreen(app: USBPrintApp, onBack: () -> Unit) {
                                             }
                                             app.session.update(edits.copy(print = edits.print.copy(pageRange = range)))
                                         }
-                                        val all = (0 until pageCount).toSet()
+                                        val size = batchText.value.toIntOrNull()?.takeIf { it > 0 } ?: pageCount
+                                        val batches = (pageCount + size - 1) / size
+                                        fun pagesOf(b: Int): Set<Int> =
+                                            if (b < 0) (0 until pageCount).toSet()
+                                            else (b * size until minOf((b + 1) * size, pageCount)).toSet()
+                                        val current = batchIndex.value.coerceAtMost(batches - 1)
                                         // Index 0 is page 1, so even indices are the odd pages.
-                                        val odd = all.filter { it % 2 == 0 }.toSet()
+                                        fun oddOf(set: Set<Int>) = set.filter { it % 2 == 0 }.toSet()
+                                        val all = pagesOf(current)
+                                        val odd = oddOf(all)
                                         val even = all - odd
+                                        fun showBatch(b: Int) {
+                                            batchIndex.value = b
+                                            val next = pagesOf(b)
+                                            val set = when (selectedPages) {
+                                                odd -> oddOf(next)
+                                                even -> next - oddOf(next)
+                                                else -> next
+                                            }
+                                            choose(set, reversed)
+                                        }
+                                        Row(
+                                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                                        ) {
+                                            androidx.compose.material3.OutlinedTextField(
+                                                value = batchText.value,
+                                                onValueChange = { v ->
+                                                    batchText.value = v.filter { it.isDigit() }.take(3)
+                                                    batchIndex.value = -1
+                                                },
+                                                label = { Text("Per batch") },
+                                                singleLine = true,
+                                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Number,
+                                                ),
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                            androidx.compose.material3.TextButton(
+                                                onClick = { showBatch(current - 1) },
+                                                enabled = current > 0,
+                                            ) { Text("Prev") }
+                                            Text(if (current < 0) "All pages" else "${current + 1} of $batches")
+                                            androidx.compose.material3.TextButton(
+                                                onClick = { showBatch(current + 1) },
+                                                enabled = current < batches - 1,
+                                            ) { Text("Next") }
+                                        }
                                         Row(
                                             Modifier.horizontalScroll(rememberScrollState()),
                                             horizontalArrangement = Arrangement.spacedBy(8.dp),
